@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "807914645739",
+    "project_id": "semaforizacion-52be8",
+    "storage_bucket": "semaforizacion-52be8.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:807914645739:android:57bb846a9efc28b959f6ae",
+        "android_client_info": {
+          "package_name": "com.marce07.semaforizacion"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBBCufWoDHDYOhjzGXDqHdQ2xkuksKEWWc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

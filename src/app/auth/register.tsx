@@ -1,12 +1,5 @@
 import { useState } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  StyleSheet,
-  ScrollView,
-} from 'react-native';
+import { View, Text, TextInput, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -20,51 +13,130 @@ export default function RegistroScreen() {
   const [contrasena, setContrasena] = useState('');
   const [confirmarContrasena, setConfirmarContrasena] = useState('');
 
+  const [avisoLeido, setAvisoLeido] = useState(false);
+  const [cargando, setCargando] = useState(false);
+
   // Mensajes del formulario
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useState('');
 
-  function handleSubmit() {
-    setError('');
-    setMensaje('');
+  
+async function handleSubmit() {
+  setError('');
+  setMensaje('');
 
-    // Validar que todos los campos estén completos
-    if (
-      !nombre.trim() ||
-      !apellidop.trim() ||
-      !apellidom.trim() ||
-      !telefono.trim() ||
-      !correo.trim() ||
-      !contrasena ||
-      !confirmarContrasena
-    ) {
-      setError('Completa todos los campos.');
-      return;
-    }
-
-    // Validar el formato del correo
-    const formatoCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    if (!formatoCorreo.test(correo.trim())) {
-      setError('Escribe un correo electrónico válido.');
-      return;
-    }
-
-    // Validar la contraseña
-    if (contrasena.length < 8) {
-      setError('La contraseña debe tener al menos 8 caracteres.');
-      return;
-    }
-
-    // Comparar las contraseñas
-    if (contrasena !== confirmarContrasena) {
-      setError('Las contraseñas no coinciden.');
-      return;
-    }
-
-    // Por ahora, solo confirmamos que los datos son válidos
-    setMensaje('¡Todo correcto! El formulario es válido.');
+  // Comprobar que se haya aceptado el aviso de privacidad.
+  if (!avisoLeido) {
+    setError(
+      'Debes leer y confirmar el aviso de privacidad antes de crear tu cuenta.'
+    );
+    return;
   }
+
+  // Validar que todos los campos estén completos.
+  if (
+    !nombre.trim() ||
+    !apellidop.trim() ||
+    !apellidom.trim() ||
+    !telefono.trim() ||
+    !correo.trim() ||
+    !contrasena ||
+    !confirmarContrasena
+  ) {
+    setError('Completa todos los campos.');
+    return;
+  }
+
+  // Validar el formato del correo.
+  const formatoCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  if (!formatoCorreo.test(correo.trim())) {
+    setError('Escribe un correo electrónico válido.');
+    return;
+  }
+
+  // Validar la longitud de la contraseña.
+  if (contrasena.length < 8) {
+    setError('La contraseña debe tener al menos 8 caracteres.');
+    return;
+  }
+
+  // Comprobar que ambas contraseñas coincidan.
+  if (contrasena !== confirmarContrasena) {
+    setError('Las contraseñas no coinciden.');
+    return;
+  }
+
+  // Evitar envíos repetidos.
+  if (cargando) return;
+
+  setCargando(true);
+
+  try {
+    // Dirección del backend configurada en el .env de Expo.
+    const API_URL = process.env.EXPO_PUBLIC_API_URL;
+
+    if (!API_URL) {
+      throw new Error('No se ha configurado la dirección de la API.');
+    }
+
+    // Enviar los datos del formulario a Express.
+    const respuesta = await fetch(
+      `${API_URL}/api/usuarios/registro`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          nombre: nombre.trim(),
+          apellidop: apellidop.trim(),
+          apellidom: apellidom.trim(),
+          telefono: telefono.trim(),
+          correo: correo.trim().toLowerCase(),
+          contrasena,
+        }),
+      }
+    );
+
+    // Leer la respuesta del backend.
+    const resultado = await respuesta.json();
+
+    // Mostrar los errores enviados por Express.
+    if (!respuesta.ok) {
+      throw new Error(
+        resultado.mensaje || 'No se pudo crear la cuenta.'
+      );
+    }
+
+    // El usuario ya se guardó en PostgreSQL.
+    setMensaje(
+      '¡Cuenta creada correctamente! Ya puedes iniciar sesión.'
+    );
+
+    // Limpiar los campos después del registro exitoso.
+    setNombre('');
+    setApellidop('');
+    setApellidom('');
+    setTelefono('');
+    setCorreo('');
+    setContrasena('');
+    setConfirmarContrasena('');
+    setAvisoLeido(false);
+
+  } catch (error) {
+    // Mostrar errores de validación del servidor o de conexión.
+    if (error instanceof Error) {
+      setError(error.message);
+    } else {
+      setError('Ocurrió un error al crear la cuenta.');
+    }
+  } finally {
+    // Permitir un nuevo intento.
+    setCargando(false);
+  }
+}
+
 
   // Campo reutilizable para evitar repetir tanto código visual
   function campo(
@@ -183,17 +255,46 @@ export default function RegistroScreen() {
             </Text>
           ) : null}
 
-          {/* Poner un tipo de select para el aviso de privacidad*/}
-          <Pressable style={styles.button} onPress={handleSubmit}>
-            <Text style={styles.buttonText}>Crear cuenta</Text>
+          {/* Aviso de privacidad*/}
+          <Pressable onPress={() => router.push('/auth/avisoPrivacidad')} style={styles.avisoLink}>
+            <Text style={styles.avisoLinkText}>Aviso de privacidad</Text>
+          </Pressable>
+          <Pressable style={styles.checkboxContainer} onPress={() =>{
+            setAvisoLeido(!avisoLeido);
+            setError('');
+            setMensaje('');
+          }}
+          accessibilityRole='checkbox'
+          accessibilityState={{checked: avisoLeido}}
+          >
+            <View style={[
+    styles.checkbox,
+    avisoLeido && styles.checkboxChecked
+  ]}>
+    {avisoLeido && (
+      <Text style={styles.checkmark}>✓</Text>
+    )}
+  </View>
+
+  <Text style={styles.checkboxText}>
+    He leído el aviso de privacidad.
+  </Text>
+          </Pressable>
+
+          <Pressable
+            style={[styles.button, cargando && { opacity: 0.6 }]}
+            onPress={handleSubmit}
+            disabled={cargando}
+          >
+            <Text style={styles.buttonText}>
+              {cargando ? 'Creando cuenta...' : 'Crear cuenta'}
+            </Text>
           </Pressable>
 
           <View style={styles.loginContainer}>
             <Text style={styles.loginText}>¿Ya tienes cuenta? </Text>
 
-            <Pressable
-              onPress={() => router.push('/auth/login')}
-            >
+            <Pressable onPress={() => router.push('/auth/login')}>
               <Text style={styles.loginLink}>Inicia sesión</Text>
             </Pressable>
           </View>
@@ -306,4 +407,52 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 14,
   },
+  
+avisoLink: {
+  marginTop: 8,
+  marginBottom: 14,
+  alignSelf: 'flex-start',
+},
+
+avisoLinkText: {
+  color: '#73533D',
+  fontSize: 14,
+  fontWeight: 'bold',
+  textDecorationLine: 'underline',
+},
+
+checkboxContainer: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  marginBottom: 18,
+  gap: 10,
+},
+
+checkbox: {
+  width: 22,
+  height: 22,
+  borderWidth: 1.5,
+  borderColor: '#C9A66B',
+  borderRadius: 5,
+  alignItems: 'center',
+  justifyContent: 'center',
+  backgroundColor: '#FFFFFF',
+},
+
+checkboxChecked: {
+  backgroundColor: '#C9A66B',
+},
+
+checkmark: {
+  color: '#FFFFFF',
+  fontSize: 16,
+  fontWeight: 'bold',
+},
+
+checkboxText: {
+  flex: 1,
+  color: '#49392D',
+  fontSize: 14,
+},
+
 });

@@ -1,29 +1,46 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { iniciarSesion } from '../../services/auth';
+
+import { registrarNotificaciones } from '../../services/notificaciones';
+import { solicitudAPI } from '../../services/api';
 
 export default function LoginScreen() {
+  
   // Estados para guardar los datos del formulario
   const [correo, setCorreo] = useState('');
   const [contrasena, setContrasena] = useState('');
 
-  // Estados para mostrar mensajes
+  // Estados para mensajes y carga
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useState('');
+  const [cargando, setCargando] = useState(false);
+  const [redirigir, setRedirigir] = useState(false);
 
-  // Validar el formulario
-  function handleSubmit() {
+  // Redirigir al dashboard después de mostrar el mensaje.
+  useEffect(() => {
+    if (!redirigir) return;
+
+    const temporizador = setTimeout(() => {
+      router.replace('/pages/dashboard');
+    }, 2000);
+
+    return () => clearTimeout(temporizador);
+  }, [redirigir]);
+
+  // Validar los datos e iniciar sesión con el backend.
+  async function handleSubmit() {
     setError('');
     setMensaje('');
+    setRedirigir(false);
 
-    // Comprobar que los campos estén completos
     if (!correo.trim() || !contrasena) {
       setError('Ingresa tu correo y contraseña.');
       return;
     }
 
-    // Validar el formato del correo
     const formatoCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!formatoCorreo.test(correo.trim())) {
@@ -31,12 +48,59 @@ export default function LoginScreen() {
       return;
     }
 
-    // Por ahora solo validamos que los campos estén completos.
-    // Después comprobaremos las credenciales con el backend.
-    setMensaje(
-      'Los datos son válidos. Falta conectar el inicio de sesión.'
-    );
+    if (cargando) return;
+
+    setCargando(true);
+
+    try {
+      // Iniciar sesión y guardar el JWT.
+      const usuario = await iniciarSesion(correo, contrasena);
+
+      console.log('Usuario autenticado:', usuario);
+
+      // Registrar el dispositivo para recibir notificaciones.
+      try {
+        // Obtener el token de Expo.
+        const expoPushToken = await registrarNotificaciones();
+
+        // Si se obtuvo el token, enviarlo al backend.
+        if (expoPushToken) {
+          const resultado = await solicitudAPI(
+            '/api/usuarios/dispositivo-token',
+            {
+              method: 'POST',
+              body: JSON.stringify({
+                expoPushToken
+              })
+            }
+          );
+
+          console.log(resultado.mensaje);
+        }
+
+      } catch (error) {
+        // Un error en las notificaciones no debe impedir el inicio de sesión.
+        console.error(
+          'No se pudo registrar el dispositivo:',
+          error
+        );
+      }
+
+      // Mostrar mensaje de bienvenida.
+      setMensaje('¡Inicio de sesión correcto! Bienvenida.');
+      setRedirigir(true);
+
+    } catch (error) {
+      if (error instanceof Error) {
+        setError(error.message);
+      } else {
+        setError('Ocurrió un error al iniciar sesión.');
+      }
+    } finally {
+      setCargando(false);
+    }
   }
+
 
   return (
     <SafeAreaView style={styles.container}>
@@ -79,8 +143,14 @@ export default function LoginScreen() {
         ) : null}
 
         {/* Botón de inicio de sesión */}
-        <Pressable style={styles.button} onPress={handleSubmit}>
-          <Text style={styles.buttonText}>Iniciar sesión</Text>
+        <Pressable
+          style={[styles.button, cargando && { opacity: 0.6 }]}
+          onPress={handleSubmit}
+          disabled={cargando}
+        >
+          <Text style={styles.buttonText}>
+            {cargando ? 'Iniciando sesión...' : 'Iniciar sesión'}
+          </Text>
         </Pressable>
 
         {/* Enlace al registro */}
