@@ -35,6 +35,7 @@ export async function eliminarToken() {
 // Iniciar sesión utilizando el backend.
 export async function iniciarSesion(correo, contrasena) {
   const API_URL = process.env.EXPO_PUBLIC_API_URL;
+  console.log('DIRECCIÓN DE API:', API_URL);
 
   if (!API_URL) {
     throw new Error('No se ha configurado la dirección de la API.');

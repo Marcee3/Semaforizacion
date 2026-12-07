@@ -144,6 +144,20 @@ export default function Dashboard() {
                                 Consulta tu cumplimiento, semáforo y bono mensual.
                             </Text>
                         </Pressable>
+                        {/* Apartado de privacidad y datos personales */}
+                        <Pressable
+                            style={styles.card}
+                            onPress={() => router.push('/pages/privacidad')}
+                        >
+                            <Text style={styles.cardTitle}>
+                                Privacidad y datos personales
+                            </Text>
+
+                            <Text style={styles.cardDescription}>
+                                Consulta tus derechos ARCO y administra tu consentimiento
+                                para el tratamiento de tus datos personales.
+                            </Text>
+                        </Pressable>
                     </>
                 )}
 
